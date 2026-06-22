@@ -1,36 +1,46 @@
+import argparse
 import os.path
 
 
 import numpy as np
 import pandas as pd
-from helper import sliding_window, fixedSize_window, structure_log
+# session_window.py imports as ``prepareData.helper`` (run from repo root via
+# ``python -m prepareData.sliding_window``); support that here too, while still
+# allowing direct execution from inside prepareData/.
+try:
+    from prepareData.helper import sliding_window, fixedSize_window, structure_log
+except ImportError:
+    from helper import sliding_window, fixedSize_window, structure_log
 
 #### for Thunderbird, Liberty, BGL
 
 
-data_dir = r'/mnt/public/gw/SyslogData/BGL'
-log_name = "BGL.log"
-
-start_line = 0
-end_line = None
-
-# # Liberty
-# start_line = 40000000
-# end_line = 45000000
-
-# # thunderbird
-# start_line = 160000000
-# end_line = 170000000
-
-output_dir = data_dir
-
-
-
 if __name__ == '__main__':
+    # Paths/line-ranges used to be hard-coded absolute paths
+    # (e.g. /mnt/public/gw/SyslogData/BGL), so a fresh checkout could not run.
+    # For Liberty use --start_line 40000000 --end_line 45000000;
+    # for Thunderbird use --start_line 160000000 --end_line 170000000
+    # (as documented in the README).
+    parser = argparse.ArgumentParser(description="Build train/test windows for BGL/Thunderbird/Liberty.")
+    parser.add_argument('--data_dir', required=True, help="Directory containing the raw .log file")
+    parser.add_argument('--log_name', required=True, help="Raw log filename, e.g. BGL.log")
+    parser.add_argument('--start_line', type=int, default=0)
+    parser.add_argument('--end_line', type=int, default=None)
+    parser.add_argument('--output_dir', default=None, help="Defaults to data_dir")
+    parser.add_argument('--window_size', type=int, default=100)
+    parser.add_argument('--step_size', type=int, default=100)
+    args = parser.parse_args()
+
+    data_dir = args.data_dir
+    log_name = args.log_name
+    start_line = args.start_line
+    end_line = args.end_line
+    output_dir = args.output_dir if args.output_dir is not None else data_dir
+
     # group_type = 'time_sliding'
 
-    window_size = 100
-    step_size = 100
+    window_size = args.window_size
+    step_size = args.step_size
 
     # if 'bgl' in log_name.lower():
     #     window_size = 5  # 5 minutes

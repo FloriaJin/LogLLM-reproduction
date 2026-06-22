@@ -1,3 +1,4 @@
+import argparse
 import os
 import re
 from collections import defaultdict
@@ -5,20 +6,33 @@ from collections import defaultdict
 import pandas as pd
 from tqdm import tqdm
 
-from prepareData.helper import structure_log
-
-data_dir = r'/mnt/public/gw/SyslogData/HDFS_v1'
-log_name = "HDFS.log"
-
-output_dir = data_dir
+try:
+    from prepareData.helper import structure_log
+except ImportError:
+    from helper import structure_log
 
 
 if __name__ == '__main__':
+    # Paths used to be hard-coded (/mnt/public/gw/SyslogData/HDFS_v1); expose
+    # them so a fresh checkout runs. --seed makes the train/test split
+    # reproducible (the original df.sample() shuffle had no random_state).
+    parser = argparse.ArgumentParser(description="Build HDFS session windows.")
+    parser.add_argument('--data_dir', required=True, help="Directory containing HDFS.log and anomaly_label.csv")
+    parser.add_argument('--log_name', default='HDFS.log')
+    parser.add_argument('--output_dir', default=None, help="Defaults to data_dir")
+    parser.add_argument('--train_ratio', type=float, default=0.8)
+    parser.add_argument('--seed', type=int, default=42)
+    args = parser.parse_args()
+
+    data_dir = args.data_dir
+    log_name = args.log_name
+    output_dir = args.output_dir if args.output_dir is not None else data_dir
+
     log_format = '<Date> <Time> <Pid> <Level> <Component>: <Content>'  # HDFS log format
     structure_log(data_dir, output_dir, log_name, log_format)
 
     spliter = ' ;-; '
-    train_ratio = 0.8
+    train_ratio = args.train_ratio
 
     log_structured_file = os.path.join(output_dir, log_name + "_structured.csv")
 
@@ -47,7 +61,7 @@ if __name__ == '__main__':
 
     train_len = int(train_ratio * len(data_df))
 
-    data_df = data_df.sample(frac=1).reset_index(drop=True)  ##shuffle
+    data_df = data_df.sample(frac=1, random_state=args.seed).reset_index(drop=True)  ##shuffle (seeded for reproducibility)
 
     session_train_df = data_df[:train_len]
 

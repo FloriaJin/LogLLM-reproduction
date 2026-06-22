@@ -76,19 +76,30 @@ def stack_and_pad_left(tensors):
 
     return stacked_tensor, padding_masks
 
-bnb_config = BitsAndBytesConfig(
-    load_in_4bit=True,  # load the model into memory using 4-bit precision
-    bnb_4bit_use_double_quant=False,  # use double quantition
-    bnb_4bit_quant_type="nf4",  # use NormalFloat quantition
-    bnb_4bit_compute_dtype=torch.bfloat16  # use hf for computing when we need
-)
+def build_bnb_config():
+    """4-bit NF4 quantization config (requires CUDA + bitsandbytes).
+
+    Factored out of module scope so it can be skipped entirely (``quantize=False``)
+    when bitsandbytes/CUDA is unavailable -- see ``LogLLM.__init__``.
+    """
+    return BitsAndBytesConfig(
+        load_in_4bit=True,  # load the model into memory using 4-bit precision
+        bnb_4bit_use_double_quant=False,  # use double quantition
+        bnb_4bit_quant_type="nf4",  # use NormalFloat quantition
+        bnb_4bit_compute_dtype=torch.bfloat16  # use hf for computing when we need
+    )
 
 class LogLLM(nn.Module):
-    def __init__(self, Bert_path, Llama_path, ft_path=None, is_train_mode=True, device = torch.device("cuda:0"), max_content_len = 128, max_seq_len = 128):
+    def __init__(self, Bert_path, Llama_path, ft_path=None, is_train_mode=True, device = torch.device("cuda:0"), max_content_len = 128, max_seq_len = 128, quantize = True):
         super().__init__()
         self.max_content_len = max_content_len  # max length of each log messages (contents)
         self.max_seq_len = max_seq_len   # max length of each log sequence  (log sequence contains some log messages)
         self.device = device
+        # The paper notes LogLLM "incurs the highest computational cost due to
+        # its large number of parameters". 4-bit quantization mitigates memory,
+        # but bitsandbytes only works on CUDA. Allow disabling it so the code is
+        # not hard-locked to a quantized GPU path.
+        bnb_config = build_bnb_config() if quantize else None
         self.Llama_tokenizer = AutoTokenizer.from_pretrained(Llama_path, padding_side="right")
         self.Llama_tokenizer.pad_token = self.Llama_tokenizer.eos_token
         self.Llama_model = AutoModelForCausalLM.from_pretrained(Llama_path, quantization_config=bnb_config,
