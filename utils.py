@@ -19,9 +19,34 @@ step toward easier, cheaper experimentation.
 
 import os
 import random
+import re
 
 import numpy as np
 import torch
+
+
+def parse_prediction(text: str):
+    """Map a free-text Llama answer to a binary label robustly.
+
+    Lives here (not in eval.py) so it can be imported and unit-tested without
+    loading the 8B Llama model — see ``demo/demo.py``.
+
+    The original code used ``re.search(r'normal|anomalous')`` and took the first
+    match. That has two problems:
+      1. 'normal' is a substring of 'ab*normal*', so an "abnormal" answer was
+         silently classified as NORMAL.
+      2. With ``normal|anomalous`` the left-most occurrence wins regardless of
+         meaning.
+    Here we (a) check the 'anomal' stem first (covers 'anomalous'/'anomaly')
+    and (b) match 'normal' only as a whole word. Returns 1 (anomalous),
+    0 (normal), or None (unparseable).
+    """
+    t = text.lower()
+    if re.search(r'anomal', t):
+        return 1
+    if re.search(r'\bnormal\b', t):
+        return 0
+    return None
 
 
 def set_seed(seed: int = 42) -> None:

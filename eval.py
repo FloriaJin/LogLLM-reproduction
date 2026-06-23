@@ -1,6 +1,5 @@
 import argparse
 import os
-import re
 from pathlib import Path
 import numpy as np
 import torch
@@ -9,7 +8,7 @@ from tqdm import tqdm
 from model import LogLLM
 from customDataset import CustomDataset, CustomCollator
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
-from utils import set_seed, get_device
+from utils import set_seed, get_device, parse_prediction
 
 ROOT_DIR = Path(__file__).parent
 
@@ -46,27 +45,6 @@ def parse_args():
     if args.ft_path is None:
         args.ft_path = str(ROOT_DIR / f'ft_model_{args.dataset_name}')
     return args
-
-
-def parse_prediction(text: str):
-    """Map a free-text Llama answer to a binary label robustly.
-
-    The original code used ``re.search(r'normal|anomalous')`` and took the first
-    match. That has two problems:
-      1. 'normal' is a substring of 'ab*normal*', so an "abnormal" answer was
-         silently classified as NORMAL.
-      2. With ``normal|anomalous`` the left-most occurrence wins regardless of
-         meaning.
-    Here we (a) check the 'anomal' stem first (covers 'anomalous'/'anomaly')
-    and (b) match 'normal' only as a whole word. Returns 1 (anomalous),
-    0 (normal), or None (unparseable).
-    """
-    t = text.lower()
-    if re.search(r'anomal', t):
-        return 1
-    if re.search(r'\bnormal\b', t):
-        return 0
-    return None
 
 
 def evalModel(model, dataloader, device):

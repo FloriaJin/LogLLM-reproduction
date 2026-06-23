@@ -60,4 +60,36 @@ python eval.py --dataset_name BGL --bert_path /path/bert-base-uncased \
     --llama_path /path/Meta-Llama-3-8B --seed 42
 ```
 
+---
+
+## 5. Minimal demo (no GPU, no Llama download)
+
+The full model needs Llama-3-8B + CUDA, but the parts this reproduction changed
+are pure-CPU. `demo/` runs them on a tiny synthetic dataset:
+
+```bash
+python demo/make_synthetic_data.py   # writes demo/synthetic.csv (200 seqs)
+python demo/demo.py
+```
+
+It exercises three things and prints the result:
+1. **Regex preprocessing** (real `CustomDataset` code) — masks IPs / block ids / numbers / dates to `<*>`.
+2. **Seeded `BalancedSampler`** — shows that `seed=42` gives byte-identical oversampling across runs (and differs at `seed=7`), i.e. the reproducibility fix works.
+3. **`parse_prediction`** — compares the original parser vs. the fixed one on realistic Llama answers. Sample output:
+
+```
+  model answer                                     OLD    NEW
+  -----------------------------------------------------------
+  The sequence is anomalous.                      ANOM   ANOM
+  This looks abnormal to me.                      norm     ??  <-- differs
+  It is not normal; likely an anomaly.            norm   ANOM  <-- differs
+```
+
+The original substring match labels `abnormal` / `not normal … anomaly`
+answers as **normal**; the fix catches the `anomal` stem first and matches
+`normal` only as a whole word. (`parse_prediction` was moved into `utils.py`
+so it is importable and testable without loading the 8B model.)
+
+---
+
 See [`README_UPSTREAM.md`](README_UPSTREAM.md) for the original dataset tables, environment setup, and result tables.
